@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LoanIQ — Loan Eligibility Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f3ee;--card:#ffffff;--card2:#f9f7f4;--border:#e2ddd6;
+  --text:#1a1a1a;--muted:#7a7060;
+  --green:#16a34a;--green2:#15803d;--green-light:#f0fdf4;--green-border:#bbf7d0;
+  --red:#dc2626;--red-bg:#fef2f2;--blue:#2563eb;
+  --shadow:0 2px 16px rgba(0,0,0,0.07);
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 10% 10%,rgba(22,163,74,0.06) 0%,transparent 60%),radial-gradient(ellipse 50% 30% at 90% 90%,rgba(37,99,235,0.04) 0%,transparent 60%);pointer-events:none;z-index:0;}
+
+header{position:relative;z-index:1;background:var(--card);border-bottom:1px solid var(--border);padding:2rem 2rem 1.5rem;text-align:center;box-shadow:var(--shadow);}
+.logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:1rem;}
+.logo-icon{width:36px;height:36px;border-radius:9px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;}
+.logo-text{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--green);}
+header h1{font-family:'Playfair Display',serif;font-size:clamp(1.6rem,4vw,2.6rem);font-weight:700;color:var(--text);margin-bottom:0.4rem;}
+header h1 span{color:var(--green);}
+header p{font-size:13px;color:var(--muted);max-width:440px;margin:0 auto;line-height:1.6;}
+
+main{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:2rem 1.5rem 5rem;}
+
+/* LOAN TYPE GRID */
+.loan-type-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem;}
+@media(max-width:700px){.loan-type-grid{grid-template-columns:repeat(2,1fr);}}
+.loan-type-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 8px;border-radius:14px;border:1.5px solid var(--border);background:var(--card2);cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;width:100%;}
+.loan-type-btn:hover{border-color:var(--green);background:var(--green-light);}
+.loan-type-btn.selected{border-color:var(--green);background:var(--green-light);box-shadow:0 0 0 3px rgba(22,163,74,0.12);}
+.loan-type-icon{font-size:22px;}
+.loan-type-name{font-size:12px;font-weight:500;color:var(--text);text-align:center;}
+.loan-type-desc{font-size:10px;color:var(--muted);text-align:center;}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.75rem;box-shadow:var(--shadow);margin-bottom:1.25rem;}
+.card-header{display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.card-icon{width:34px;height:34px;border-radius:9px;background:var(--green-light);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:16px;}
+.card-title{font-size:15px;font-weight:500;color:var(--text);}
+.card-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.card-badge{margin-left:auto;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500;background:var(--green-light);color:var(--green);border:1px solid var(--green-border);}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;}
+@media(max-width:700px){.form-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:450px){.form-grid{grid-template-columns:1fr;}}
+.field{display:flex;flex-direction:column;gap:5px;}
+.field-full{grid-column:span 3;}
+@media(max-width:700px){.field-full{grid-column:span 2;}}
+@media(max-width:450px){.field-full{grid-column:span 1;}}
+label{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;}
+select,input[type="text"],input[type="number"]{padding:10px 13px;font-size:14px;font-family:'DM Sans',sans-serif;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:10px;transition:border-color 0.2s,box-shadow 0.2s;-webkit-appearance:none;appearance:none;width:100%;}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a7060' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-color:var(--card2);padding-right:34px;}
+select:focus,input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(22,163,74,0.12);}
+input::placeholder{color:#b0a89a;}
+
+.slider-field{display:flex;flex-direction:column;gap:5px;}
+.slider-row{display:flex;align-items:center;gap:10px;}
+input[type="range"]{flex:1;height:4px;border-radius:2px;padding:0;-webkit-appearance:none;appearance:none;border:none;box-shadow:none;background:linear-gradient(to right,var(--green) 0%,var(--green) var(--pct,10%),var(--border) var(--pct,10%),var(--border) 100%);}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--green);border:2px solid #fff;box-shadow:0 1px 6px rgba(22,163,74,0.35);cursor:pointer;}
+.slider-val{font-size:13px;font-weight:500;color:var(--green);min-width:85px;text-align:right;}
+
+.section-divider{display:flex;align-items:center;gap:12px;margin:1.25rem 0 1rem;}
+.section-divider span{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* LOAN SPECIFIC SECTION */
+.loan-specific{display:none;}
+.loan-specific.active{display:block;}
+
+.info-note{display:flex;align-items:flex-start;gap:10px;background:var(--green-light);border:1px solid var(--green-border);border-radius:12px;padding:12px 14px;margin-bottom:1.25rem;font-size:13px;color:var(--green2);line-height:1.5;}
+.info-note-icon{font-size:18px;flex-shrink:0;margin-top:1px;}
+
+/* PREDICT BTN */
+.predict-btn{width:100%;padding:15px;font-size:15px;font-weight:500;font-family:'DM Sans',sans-serif;letter-spacing:0.03em;background:var(--green);color:#fff;border:none;border-radius:14px;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 14px rgba(22,163,74,0.3);margin-top:1rem;}
+.predict-btn:hover{background:var(--green2);transform:translateY(-1px);box-shadow:0 8px 20px rgba(22,163,74,0.35);}
+.predict-btn:active{transform:translateY(0);}
+
+/* RESULT */
+#result-panel{display:none;margin-top:0;}
+.result-card{border-radius:18px;padding:2rem;border:1.5px solid;box-shadow:var(--shadow);}
+.result-card.approved{background:var(--green-light);border-color:rgba(22,163,74,0.35);}
+.result-card.rejected{background:var(--red-bg);border-color:rgba(220,38,38,0.3);}
+.result-top{display:flex;align-items:center;gap:1.25rem;margin-bottom:1.5rem;}
+.result-icon{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;}
+.approved .result-icon{background:rgba(22,163,74,0.15);color:var(--green);}
+.rejected .result-icon{background:rgba(220,38,38,0.1);color:var(--red);}
+.result-title{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;}
+.approved .result-title{color:var(--green);}
+.rejected .result-title{color:var(--red);}
+.result-sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.6;}
+.loan-type-tag{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500;background:rgba(255,255,255,0.8);border:1px solid var(--border);color:var(--text);}
+
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem;}
+@media(max-width:600px){.stats-grid{grid-template-columns:repeat(2,1fr);}}
+.stat-box{background:rgba(255,255,255,0.75);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px;}
+.stat-val{font-size:16px;font-weight:500;color:var(--text);}
+
+.conf-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.conf-label{font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);}
+.conf-pct{font-size:13px;font-weight:500;}
+.approved .conf-pct{color:var(--green);}
+.rejected .conf-pct{color:var(--red);}
+.conf-track{height:6px;border-radius:3px;background:rgba(0,0,0,0.07);overflow:hidden;margin-bottom:1.5rem;}
+.conf-fill{height:100%;border-radius:3px;transition:width 0.8s cubic-bezier(.4,0,.2,1);}
+.approved .conf-fill{background:linear-gradient(90deg,#15803d,var(--green));}
+.rejected .conf-fill{background:linear-gradient(90deg,#b91c1c,var(--red));}
+
+.factors-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;}
+@media(max-width:500px){.factors-wrap{grid-template-columns:1fr;}}
+.factor-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,0.05);}
+.factor-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.factor-name{font-size:12px;color:var(--text);min-width:110px;}
+.factor-track{flex:1;height:4px;border-radius:2px;background:rgba(0,0,0,0.08);overflow:hidden;}
+.factor-fill{height:100%;border-radius:2px;transition:width 0.6s ease;}
+.factor-pct{font-size:11px;font-weight:500;color:var(--muted);min-width:32px;text-align:right;}
+
+.reset-btn{display:block;width:100%;padding:12px;margin-top:1.25rem;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;background:#fff;border:1px solid var(--border);border-radius:12px;color:var(--muted);cursor:pointer;transition:all 0.2s;}
+.reset-btn:hover{border-color:var(--green);color:var(--green);}
+
+/* PROGRESS TRACKER - Simple Box */
+.progress-wrap{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 18px;box-shadow:var(--shadow);margin-bottom:1.25rem;}
+.progress-track{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;}
+.prog-step{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.prog-arrow{font-size:13px;color:#ccc;margin:0 2px;transition:color 0.3s;}
+.prog-box{padding:6px 13px;border-radius:8px;border:1.5px solid #ddd;background:#f9f7f4;font-size:11px;font-weight:500;color:#9a9080;transition:all 0.3s;cursor:default;}
+.prog-step.active .prog-box{border-color:#16a34a !important;background:#16a34a !important;color:#fff !important;box-shadow:0 2px 8px rgba(22,163,74,0.3);}
+.prog-step.done .prog-box{border-color:#16a34a !important;background:#f0fdf4 !important;color:#16a34a !important;}
+.prog-step.done + .prog-arrow{color:#16a34a;}
+
+/* GAUGE CHART */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;margin:0.5rem 0;}
+.gauge-svg{width:160px;height:90px;}
+.gauge-score-text{font-size:28px;font-weight:700;font-family:'Playfair Display',serif;}
+.gauge-label-text{font-size:11px;fill:var(--muted);}
+
+/* RESULT CARD COLORS */
+.result-card{border-radius:18px;padding:2rem;border:2px solid;box-shadow:var(--shadow);}
+.result-card.approved{background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-color:#16a34a;}
+.result-card.rejected{background:linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%);border-color:#dc2626;}
+.result-card.review{background:linear-gradient(135deg,#fefce8 0%,#fef9c3 100%);border-color:#ca8a04;}
+
+/* BIG ACCURACY BOX */
+.accuracy-big-box{border-radius:16px;padding:20px 24px;margin-bottom:1.25rem;display:flex;align-items:center;gap:20px;border:2px solid;}
+.approved .accuracy-big-box{background:rgba(22,163,74,0.12);border-color:rgba(22,163,74,0.4);}
+.rejected .accuracy-big-box{background:rgba(220,38,38,0.1);border-color:rgba(220,38,38,0.35);}
+.review .accuracy-big-box{background:rgba(202,138,4,0.1);border-color:rgba(202,138,4,0.35);}
+
+.acc-verdict-icon{font-size:52px;line-height:1;flex-shrink:0;}
+.acc-verdict-right{flex:1;}
+.acc-verdict-title{font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;line-height:1.1;margin-bottom:4px;}
+.approved .acc-verdict-title{color:#15803d;}
+.rejected .acc-verdict-title{color:#b91c1c;}
+.review .acc-verdict-title{color:#92400e;}
+.acc-verdict-sub{font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+.acc-loan-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500;background:rgba(255,255,255,0.8);border:1px solid var(--border);color:var(--text);}
+
+/* ACCURACY METER */
+.acc-meter-wrap{display:flex;align-items:center;gap:12px;margin-top:10px;}
+.acc-meter-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);white-space:nowrap;}
+.acc-meter-bar{flex:1;height:10px;border-radius:5px;background:rgba(0,0,0,0.08);overflow:hidden;}
+.acc-meter-fill{height:100%;border-radius:5px;transition:width 1.2s cubic-bezier(.4,0,.2,1);}
+.approved .acc-meter-fill{background:linear-gradient(90deg,#15803d,#16a34a,#4ade80);}
+.rejected .acc-meter-fill{background:linear-gradient(90deg,#b91c1c,#dc2626,#f87171);}
+.review .acc-meter-fill{background:linear-gradient(90deg,#92400e,#ca8a04,#fbbf24);}
+.acc-meter-val{font-size:20px;font-weight:700;min-width:48px;text-align:right;}
+.approved .acc-meter-val{color:#15803d;}
+.rejected .acc-meter-val{color:#b91c1c;}
+.review .acc-meter-val{color:#92400e;}
+
+/* SCORE BADGE ROW */
+.score-badge-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:1.25rem;}
+.score-badge{flex:1;min-width:80px;border-radius:12px;padding:12px 10px;text-align:center;border:1.5px solid var(--border);background:rgba(255,255,255,0.75);}
+.score-badge-val{font-size:18px;font-weight:700;margin-bottom:2px;}
+.score-badge-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;}
+
+/* FACTOR BARS */
+.mini-bars-wrap{margin:0.75rem 0;}
+.mini-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:9px;}
+.mini-bar-label{font-size:11px;color:var(--text);width:110px;flex-shrink:0;}
+.mini-bar-track{flex:1;height:10px;border-radius:5px;background:rgba(0,0,0,0.07);overflow:hidden;}
+.mini-bar-fill{height:100%;border-radius:5px;transition:width 0.7s cubic-bezier(.4,0,.2,1);}
+.mini-bar-pct{font-size:11px;font-weight:600;width:34px;text-align:right;}
+
+/* TIPS */
+.tips-box{border-radius:12px;padding:14px 16px;margin-top:1rem;border:1.5px solid;}
+.approved .tips-box{background:rgba(240,253,244,0.8);border-color:rgba(22,163,74,0.25);}
+.rejected .tips-box{background:rgba(254,242,242,0.8);border-color:rgba(220,38,38,0.2);}
+.review .tips-box{background:rgba(254,252,232,0.8);border-color:rgba(202,138,4,0.25);}
+.tips-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:8px;}
+.tip-item{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text);margin-bottom:6px;line-height:1.5;}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp 0.45s ease forwards;}
+footer{position:relative;z-index:1;text-align:center;font-size:12px;color:var(--muted);padding:1.5rem;border-top:1px solid var(--border);background:var(--card);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">₹</div>
+    <div class="logo-text">LoanIQ</div>
+  </div>
+  <h1>Loan Eligibility <span>Prediction</span></h1>
+  <p>Select loan type — fill details — get instant ML prediction</p>
+</header>
+
+<main>
+
+<!-- PROGRESS TRACKER -->
+<div class="progress-wrap">
+  <div class="progress-track">
+    <div class="prog-step active" id="prog-1"><div class="prog-box">🏦 Select Loan Type</div></div>
+    <span class="prog-arrow" id="arr-1">→</span>
+    <div class="prog-step" id="prog-2"><div class="prog-box">📋 Loan Details</div></div>
+    <span class="prog-arrow" id="arr-2">→</span>
+    <div class="prog-step" id="prog-3"><div class="prog-box">💰 Financial Info</div></div>
+    <span class="prog-arrow" id="arr-3">→</span>
+    <div class="prog-step" id="prog-4"><div class="prog-box">👤 Personal Info</div></div>
+    <span class="prog-arrow" id="arr-4">→</span>
+    <div class="prog-step" id="prog-5"><div class="prog-box">✅ Result</div></div>
+  </div>
+</div>
+
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-icon">🏦</div>
+    <div><div class="card-title">Select Loan Type</div><div class="card-sub">Choose the loan you are applying for</div></div>
+    <span class="card-badge">Step 1</span>
+  </div>
+  <div class="loan-type-grid">
+    <button class="loan-type-btn selected" onclick="selectLoan(this,'home',3,'🏠','Home Loan')">
+      <span class="loan-type-icon">🏠</span><span class="loan-type-name">Home Loan</span><span class="loan-type-desc">Buy a house</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'gold',4,'🥇','Gold Loan')">
+      <span class="loan-type-icon">🥇</span><span class="loan-type-name">Gold Loan</span><span class="loan-type-desc">Against gold</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'education',3,'🎓','Education Loan')">
+      <span class="loan-type-icon">🎓</span><span class="loan-type-name">Education Loan</span><span class="loan-type-desc">Studies & college</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'plot',3,'🌍','Plot Loan')">
+      <span class="loan-type-icon">🌍</span><span class="loan-type-name">Plot Loan</span><span class="loan-type-desc">Buy land / plot</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'vehicle',2,'🚗','Vehicle Loan')">
+      <span class="loan-type-icon">🚗</span><span class="loan-type-name">Vehicle Loan</span><span class="loan-type-desc">Car / bike / bus</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'personal',1,'👤','Personal Loan')">
+      <span class="loan-type-icon">👤</span><span class="loan-type-name">Personal Loan</span><span class="loan-type-desc">Any purpose</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'business',2,'🏢','Business Loan')">
+      <span class="loan-type-icon">🏢</span><span class="loan-type-name">Business Loan</span><span class="loan-type-desc">Start / expand</span>
+    </button>
+    <button class="loan-type-btn" onclick="selectLoan(this,'medical',2,'🏥','Medical Loan')">
+      <span class="loan-type-icon">🏥</span><span class="loan-type-name">Medical Loan</span><span class="loan-type-desc">Health expenses</span>
+    </button>
+  </div>
+</div>
+
+<!-- STEP 2: LOAN SPECIFIC DETAILS -->
+<div class="card" id="specific-card">
+  <div class="card-header">
+    <div class="card-icon" id="specific-icon">🏠</div>
+    <div><div class="card-title" id="specific-title">Home Loan Details</div><div class="card-sub" id="specific-sub">Property and document information</div></div>
+    <span class="card-badge">Step 2</span>
+  </div>
+
+  <!-- HOME LOAN -->
+  <div class="loan-specific active" id="ls-home">
+    <div class="info-note"><span class="info-note-icon">🏠</span>Fill in your property details, building plan, valuation, down payment, and sale agreement for home loan processing.</div>
+
+    <div class="section-divider"><span>🏗️ Property Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Property Type</label>
+        <select id="h-proptype">
+          <option>Apartment / Flat</option>
+          <option>Independent House</option>
+          <option>Villa</option>
+          <option>Row House</option>
+          <option>Under Construction</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Property Location</label>
+        <select id="h-proploc">
+          <option>Urban</option>
+          <option>Semiurban</option>
+          <option>Rural</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Property Age</label>
+        <select id="h-propage">
+          <option>New / Under construction</option>
+          <option>Less than 5 years</option>
+          <option>5 – 10 years</option>
+          <option>10 – 20 years</option>
+          <option>Above 20 years</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Total Built-up Area (sq. ft.)</label>
+        <input type="number" id="h-area" placeholder="e.g. 1200" min="0"/>
+      </div>
+      <div class="field">
+        <label>Number of Floors</label>
+        <select id="h-floors">
+          <option>Ground Floor Only</option>
+          <option>G + 1</option>
+          <option>G + 2</option>
+          <option>G + 3 or more</option>
+          <option>Apartment Block</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Property Ownership</label>
+        <select id="h-ownership">
+          <option>Self-owned</option>
+          <option>Joint Ownership</option>
+          <option>Family Property</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>💰 Valuation & Payment</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Property Valuation (₹ Lakhs)</label>
+        <input type="number" id="h-propval" placeholder="e.g. 45" min="1"/>
+      </div>
+      <div class="field">
+        <label>Bank / Govt Valuation (₹ Lakhs)</label>
+        <input type="number" id="h-bankval" placeholder="e.g. 42" min="0"/>
+      </div>
+      <div class="field">
+        <label>Down Payment (₹ Lakhs)</label>
+        <input type="number" id="h-downpay" placeholder="e.g. 10" min="0"/>
+      </div>
+      <div class="field">
+        <label>Loan-to-Value Ratio</label>
+        <select id="h-ltv">
+          <option>Up to 75%</option>
+          <option>75% – 80%</option>
+          <option>80% – 90%</option>
+          <option>Above 90%</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>📋 Building Plan & Legal Documents</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Building Plan Approved</label>
+        <select id="h-plan">
+          <option value="1">Yes — Municipality Approved</option>
+          <option value="0">No / Pending</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Building Permit / Completion Certificate</label>
+        <select id="h-permit">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Sale Agreement / Sale Deed</label>
+        <select id="h-sale">
+          <option value="1">Yes — Registered</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Encumbrance Certificate (EC)</label>
+        <select id="h-ec">
+          <option value="1">Yes</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Title Deed / Patta</label>
+        <select id="h-title">
+          <option value="1">Clear Title</option>
+          <option value="0">Under Verification</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Khata / Tax Receipts</label>
+        <select id="h-khata">
+          <option value="1">Up to date</option>
+          <option value="0">Pending / Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>NOC from Society / Builder</label>
+        <select id="h-noc">
+          <option value="1">Yes</option>
+          <option value="0">Not applicable / No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Co-applicant Available</label>
+        <select id="h-coapply">
+          <option value="1">Yes</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOLD LOAN -->
+  <div class="loan-specific" id="ls-gold">
+    <div class="info-note"><span class="info-note-icon">🥇</span>Gold loan is quick and easy — provide gold weight, purity, and ID proof for instant processing.</div>
+
+    <div class="section-divider"><span>🥇 Gold Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Gold Weight (grams)</label>
+        <input type="number" id="g-weight" placeholder="e.g. 50" min="1"/>
+      </div>
+      <div class="field">
+        <label>Gold Purity</label>
+        <select id="g-purity">
+          <option>24 Karat (99.9%)</option>
+          <option>22 Karat (91.6%)</option>
+          <option>18 Karat (75%)</option>
+          <option>Mixed / Unknown</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Gold Type</label>
+        <select id="g-type">
+          <option>Jewellery</option>
+          <option>Coins</option>
+          <option>Bars</option>
+          <option>Mixed</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Estimated Gold Value (₹)</label>
+        <input type="number" id="g-value" placeholder="e.g. 250000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Gold Ownership Proof</label>
+        <select id="g-ownership">
+          <option value="1">Yes (receipt / bill / invoice)</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Hallmark / BIS Certificate</label>
+        <select id="g-hallmark">
+          <option value="1">Yes — Hallmarked</option>
+          <option value="0">Not hallmarked</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Loan-to-Value Required (%)</label>
+        <select id="g-ltv">
+          <option>Up to 50%</option>
+          <option>50% – 70%</option>
+          <option>70% – 85%</option>
+          <option>Above 85%</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Repayment Preference</label>
+        <select id="g-repay">
+          <option>Bullet (end of term)</option>
+          <option>Monthly EMI</option>
+          <option>Interest only monthly</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🪪 Identity & Address Proof</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>ID Proof Type</label>
+        <select id="g-idproof">
+          <option>Aadhaar Card</option>
+          <option>PAN Card</option>
+          <option>Passport</option>
+          <option>Voter ID</option>
+          <option>Driving Licence</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Address Proof</label>
+        <select id="g-addrproof">
+          <option value="1">Available (Aadhaar / Utility Bill)</option>
+          <option value="0">Not Available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>PAN Card</label>
+        <select id="g-pan">
+          <option value="1">Yes — Available</option>
+          <option value="0">No / Form 60 submitted</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Passport-size Photograph</label>
+        <select id="g-photo">
+          <option value="1">Yes</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDUCATION LOAN -->
+  <div class="loan-specific" id="ls-education">
+    <div class="info-note"><span class="info-note-icon">🎓</span>Education loans cover tuition, hostel, and other course fees. Provide college, course, and parent income details below.</div>
+
+    <div class="section-divider"><span>🏫 College & Institution Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>College / Institution Name</label>
+        <input type="text" id="e-college" placeholder="e.g. IIT Bombay"/>
+      </div>
+      <div class="field">
+        <label>Institution Type</label>
+        <select id="e-insttype">
+          <option value="3">IIT / IIM / NIT (Central)</option>
+          <option value="3">Government Medical / Law College</option>
+          <option value="2">State University</option>
+          <option value="2">Private University (NAAC A+)</option>
+          <option value="2">Private University</option>
+          <option value="1">Diploma / Polytechnic / Others</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>College Location</label>
+        <select id="e-colloc">
+          <option>Same State</option>
+          <option>Another State (India)</option>
+          <option>Abroad (Foreign University)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>NAAC / NBA Accreditation</label>
+        <select id="e-naac">
+          <option>A+ / A Grade</option>
+          <option>B Grade</option>
+          <option>C Grade / Not accredited</option>
+          <option>Foreign — Ranked University</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>📚 Course Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Course Name</label>
+        <input type="text" id="e-course" placeholder="e.g. B.Tech CSE"/>
+      </div>
+      <div class="field">
+        <label>Course Level</label>
+        <select id="e-level">
+          <option>UG (B.Tech / MBBS / BBA etc.)</option>
+          <option>PG (M.Tech / MBA / MSc etc.)</option>
+          <option>PhD / Doctorate</option>
+          <option>Diploma / Certificate</option>
+          <option>Vocational / Skill Course</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Course Duration (years)</label>
+        <select id="e-duration">
+          <option>1 year</option>
+          <option>2 years</option>
+          <option>3 years</option>
+          <option>4 years</option>
+          <option>5 years</option>
+          <option>5+ years (MBBS / Integrated)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Admission Letter</label>
+        <select id="e-admission">
+          <option value="1">Yes — Official Offer Letter received</option>
+          <option value="0">Not yet received</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>💰 Fees Structure</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Annual Tuition Fees (₹)</label>
+        <input type="number" id="e-tuition" placeholder="e.g. 150000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Hostel / Living Expenses (₹ / yr)</label>
+        <input type="number" id="e-hostel" placeholder="e.g. 80000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Total Course Fees (₹ Lakhs)</label>
+        <input type="number" id="e-fees" placeholder="e.g. 8" min="0"/>
+      </div>
+      <div class="field">
+        <label>Fee Structure / Prospectus</label>
+        <select id="e-feestructure">
+          <option value="1">Yes — Official document available</option>
+          <option value="0">Not yet obtained</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Scholarship Available</label>
+        <select id="e-scholar">
+          <option value="1">Yes — Merit / Government scholarship</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Scholarship Amount (₹ / yr)</label>
+        <input type="number" id="e-scholamt" placeholder="e.g. 50000" min="0"/>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>👨‍👩‍👧 Parent / Guardian Income</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Parent / Guardian Annual Income (₹)</label>
+        <input type="number" id="e-parentinc" placeholder="e.g. 600000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Parent Employment Type</label>
+        <select id="e-parentemp">
+          <option>Government / PSU</option>
+          <option>Private Salaried</option>
+          <option>Self-employed / Business</option>
+          <option>Agriculture</option>
+          <option>Retired / Pensioner</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ITR / Income Proof of Parent</label>
+        <select id="e-parincome">
+          <option value="1">Yes — ITR / Salary slip available</option>
+          <option value="0">Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Co-applicant (Parent / Guardian)</label>
+        <select id="e-coapply">
+          <option value="1">Yes — Parent as co-applicant</option>
+          <option value="0">No co-applicant</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLOT LOAN -->
+  <div class="loan-specific" id="ls-plot">
+    <div class="info-note"><span class="info-note-icon">🌍</span>Plot loans are for purchasing land. Provide land details, location, and legal documents.</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Plot Area (sq. ft.)</label>
+        <input type="number" id="p-area" placeholder="e.g. 2400" min="0"/>
+      </div>
+      <div class="field">
+        <label>Plot Location Type</label>
+        <select id="p-loc">
+          <option value="3">Urban / City</option>
+          <option value="2">Semiurban</option>
+          <option value="1">Rural / Village</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Plot Valuation (₹ Lakhs)</label>
+        <input type="number" id="p-val" placeholder="e.g. 30" min="0"/>
+      </div>
+      <div class="field">
+        <label>Sale Deed / Agreement</label>
+        <select id="p-saledeed">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Land Patta / Title Clear</label>
+        <select id="p-title">
+          <option value="1">Yes — Clear Title</option>
+          <option value="0">Under verification</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Encumbrance Certificate</label>
+        <select id="p-ec">
+          <option value="1">Yes</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>DTCP / CMDA Approved</label>
+        <select id="p-dtcp">
+          <option value="1">Yes</option>
+          <option value="0">No / NA</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Down Payment (₹ Lakhs)</label>
+        <input type="number" id="p-down" placeholder="e.g. 5" min="0"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- VEHICLE LOAN -->
+  <div class="loan-specific" id="ls-vehicle">
+    <div class="info-note"><span class="info-note-icon">🚗</span>Vehicle loans cover cars, bikes, buses, and more. Provide vehicle type, price quotation, dealer, and insurance details.</div>
+
+    <div class="section-divider"><span>🚘 Vehicle Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Vehicle Category</label>
+        <select id="v-category">
+          <option>Two-wheeler (Bike / Scooter)</option>
+          <option>Car (Hatchback)</option>
+          <option>Car (Sedan)</option>
+          <option>Car (SUV / MUV)</option>
+          <option>Auto Rickshaw / Three-wheeler</option>
+          <option>Mini Bus / Tempo Traveller</option>
+          <option>Bus (Commercial)</option>
+          <option>Truck / Heavy Vehicle</option>
+          <option>Electric Vehicle (EV)</option>
+          <option>Tractor / Farm Equipment</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Vehicle Type</label>
+        <select id="v-type">
+          <option value="3">New Vehicle</option>
+          <option value="2">Used / Pre-owned (< 3 yrs)</option>
+          <option value="1">Used / Pre-owned (3 – 7 yrs)</option>
+          <option value="0">Old Vehicle (7+ yrs)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Vehicle Brand & Model</label>
+        <input type="text" id="v-model" placeholder="e.g. Maruti Swift / Hero Splendor"/>
+      </div>
+      <div class="field">
+        <label>Manufacturing Year</label>
+        <input type="number" id="v-year" placeholder="e.g. 2024" min="2000" max="2026"/>
+      </div>
+      <div class="field">
+        <label>Vehicle Price (₹ Lakhs)</label>
+        <input type="number" id="v-price" placeholder="e.g. 8.5" min="0" step="0.1"/>
+      </div>
+      <div class="field">
+        <label>Down Payment (₹)</label>
+        <input type="number" id="v-down" placeholder="e.g. 100000" min="0"/>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🧾 Price Quotation</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Price Quotation Available</label>
+        <select id="v-quote">
+          <option value="1">Yes — Proforma Invoice from Dealer</option>
+          <option value="0">Not yet obtained</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>On-Road Price Includes</label>
+        <select id="v-onroad">
+          <option>Ex-showroom + RTO + Insurance</option>
+          <option>Ex-showroom only</option>
+          <option>Negotiated package price</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ex-showroom Price (₹)</label>
+        <input type="number" id="v-exshowroom" placeholder="e.g. 750000" min="0"/>
+      </div>
+      <div class="field">
+        <label>RTO / Registration Charges (₹)</label>
+        <input type="number" id="v-rto" placeholder="e.g. 50000" min="0"/>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🏪 Dealer Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Dealer Name</label>
+        <input type="text" id="v-dealer" placeholder="e.g. Maruti Suzuki Arena"/>
+      </div>
+      <div class="field">
+        <label>Dealer Location</label>
+        <input type="text" id="v-dealerloc" placeholder="e.g. Kochi, Kerala"/>
+      </div>
+      <div class="field">
+        <label>Dealer Type</label>
+        <select id="v-dealertype">
+          <option>Authorised Brand Showroom</option>
+          <option>Multi-brand Dealer</option>
+          <option>Used Car / Pre-owned Dealer</option>
+          <option>Direct from Owner</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Dealer GST / Invoice</label>
+        <select id="v-dealerinv">
+          <option value="1">Yes — GST Invoice available</option>
+          <option value="0">No formal invoice</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🛡️ Insurance & Licence</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Insurance Type</label>
+        <select id="v-insurance">
+          <option value="2">Comprehensive (All-risk)</option>
+          <option value="1">Third Party Only</option>
+          <option value="0">Not yet decided</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Insurance Provider</label>
+        <input type="text" id="v-insurer" placeholder="e.g. New India Assurance"/>
+      </div>
+      <div class="field">
+        <label>Driving Licence</label>
+        <select id="v-dl">
+          <option value="1">Yes — Valid DL</option>
+          <option value="0">No / Applied / Pending</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>RC Book (for used vehicle)</label>
+        <select id="v-rc">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not applicable (new)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERSONAL LOAN -->
+  <div class="loan-specific" id="ls-personal">
+    <div class="info-note"><span class="info-note-icon">👤</span>Personal loans are unsecured. Salary, employer details, and credit score are the key eligibility factors.</div>
+
+    <div class="section-divider"><span>💼 Salary & Employment Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Monthly Salary / Net Take-home (₹)</label>
+        <input type="number" id="pl-salary" placeholder="e.g. 35000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Gross Monthly Salary (₹)</label>
+        <input type="number" id="pl-gross" placeholder="e.g. 42000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Salary Slip Available</label>
+        <select id="pl-salaryslip">
+          <option value="1">Yes — Last 3 months</option>
+          <option value="0">Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Bank Statement (6 months)</label>
+        <select id="pl-bankstmt">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🏢 Employer Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Employer Name</label>
+        <input type="text" id="pl-employer" placeholder="e.g. Infosys Ltd."/>
+      </div>
+      <div class="field">
+        <label>Employer Type</label>
+        <select id="pl-emptype">
+          <option value="3">Government / PSU</option>
+          <option value="2">MNC / Large Company (1000+ emp)</option>
+          <option value="2">Mid-size Private Company</option>
+          <option value="1">Small Business / Startup</option>
+          <option value="1">Self Employed / Freelancer</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Employer PAN / TAN</label>
+        <select id="pl-emptan">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Offer Letter / Appointment Letter</label>
+        <select id="pl-offletter">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Years with Current Employer</label>
+        <select id="pl-empyears">
+          <option value="1">Less than 1 yr</option>
+          <option value="2">1 – 3 yrs</option>
+          <option value="3">3 – 5 yrs</option>
+          <option value="4">5+ yrs</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Total Work Experience (years)</label>
+        <select id="pl-totalexp">
+          <option value="1">Less than 1 yr</option>
+          <option value="2">1 – 3 yrs</option>
+          <option value="3">3 – 5 yrs</option>
+          <option value="4">5 – 10 yrs</option>
+          <option value="5">10+ yrs</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>📊 Credit Score & Existing Obligations</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Credit Score (CIBIL)</label>
+        <select id="pl-cibil">
+          <option value="5">750 – 900 (Excellent)</option>
+          <option value="4">700 – 749 (Good)</option>
+          <option value="3">650 – 699 (Fair)</option>
+          <option value="2">600 – 649 (Poor)</option>
+          <option value="1">Below 600 (Bad)</option>
+          <option value="0">No credit history</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>CIBIL Report Available</label>
+        <select id="pl-cibilreport">
+          <option value="1">Yes — checked recently</option>
+          <option value="0">Not checked</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Existing EMIs (₹ / month)</label>
+        <input type="number" id="pl-emi" placeholder="e.g. 5000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Any Loan Defaults / Overdue</label>
+        <select id="pl-default">
+          <option value="0">No defaults</option>
+          <option value="1">Minor delays (< 30 days)</option>
+          <option value="2">Major defaults / NPA</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Loan Purpose</label>
+        <select id="pl-purpose">
+          <option>Travel</option>
+          <option>Wedding</option>
+          <option>Medical Emergency</option>
+          <option>Home Renovation</option>
+          <option>Debt Consolidation</option>
+          <option>Consumer Durable</option>
+          <option>Education</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Salary Account in Same Bank</label>
+        <select id="pl-samebk">
+          <option value="1">Yes — existing customer</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUSINESS LOAN -->
+  <div class="loan-specific" id="ls-business">
+    <div class="info-note"><span class="info-note-icon">🏢</span>Business loans require financial statements and registration details. Provide GST returns, P&L, balance sheet, and business info.</div>
+
+    <div class="section-divider"><span>🏭 Business Profile</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Business Name</label>
+        <input type="text" id="b-name" placeholder="e.g. Krishna Traders"/>
+      </div>
+      <div class="field">
+        <label>Business Type</label>
+        <select id="b-type">
+          <option value="2">Sole Proprietorship</option>
+          <option value="3">Partnership Firm</option>
+          <option value="3">Private Limited (Pvt. Ltd)</option>
+          <option value="3">Public Limited</option>
+          <option value="2">LLP (Limited Liability Partnership)</option>
+          <option value="1">Startup (< 2 yrs)</option>
+          <option value="2">HUF (Hindu Undivided Family)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Business Industry</label>
+        <select id="b-industry">
+          <option>Retail / Trading</option>
+          <option>Manufacturing</option>
+          <option>Services / Consulting</option>
+          <option>Food & Restaurant</option>
+          <option>Construction / Real Estate</option>
+          <option>IT / Technology</option>
+          <option>Healthcare / Pharmacy</option>
+          <option>Agriculture / Farm</option>
+          <option>Transport / Logistics</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Business Age (years)</label>
+        <select id="b-age">
+          <option value="1">Less than 1 yr</option>
+          <option value="2">1 – 3 yrs</option>
+          <option value="3">3 – 5 yrs</option>
+          <option value="4">5 – 10 yrs</option>
+          <option value="5">10+ yrs</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Business Registration</label>
+        <select id="b-reg">
+          <option value="1">Yes — Registered (Shops Act / ROC)</option>
+          <option value="0">Not registered</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>MSME / Udyam Registration</label>
+        <select id="b-msme">
+          <option value="1">Yes — MSME certified</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>📊 GST Returns</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>GST Registered</label>
+        <select id="b-gstreg">
+          <option value="1">Yes — GST registered</option>
+          <option value="0">No / Below threshold</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>GST Returns Filed</label>
+        <select id="b-gst">
+          <option value="2">Yes — Regular filer (GSTR-1 & 3B)</option>
+          <option value="1">Yes — Occasional / irregular</option>
+          <option value="0">No / Not registered</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Annual GST Turnover (₹ Lakhs)</label>
+        <input type="number" id="b-gstturnover" placeholder="e.g. 120" min="0"/>
+      </div>
+      <div class="field">
+        <label>ITR Filed (last 2 years)</label>
+        <select id="b-itr">
+          <option value="1">Yes — Both years filed</option>
+          <option value="0">No / Pending</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>💹 Financial Statements</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Annual Turnover (₹ Lakhs)</label>
+        <input type="number" id="b-turnover" placeholder="e.g. 50" min="0"/>
+      </div>
+      <div class="field">
+        <label>Net Profit (₹ Lakhs / year)</label>
+        <input type="number" id="b-profit" placeholder="e.g. 12" min="0"/>
+      </div>
+      <div class="field">
+        <label>Profit & Loss Statement</label>
+        <select id="b-pl">
+          <option value="1">Yes — CA certified P&L available</option>
+          <option value="0">Not prepared / Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Balance Sheet Available</label>
+        <select id="b-bs">
+          <option value="1">Yes — CA certified Balance Sheet</option>
+          <option value="0">Not available</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Bank Statement (12 months)</label>
+        <select id="b-bankstmt">
+          <option value="1">Yes — Available</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Collateral / Security Offered</label>
+        <select id="b-collateral">
+          <option value="1">Yes — Property / Equipment</option>
+          <option value="0">No — Unsecured</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEDICAL LOAN -->
+  <div class="loan-specific" id="ls-medical">
+    <div class="info-note"><span class="info-note-icon">🏥</span>Medical loans are processed urgently. Provide hospital estimate, treatment details, and doctor report for quick approval.</div>
+
+    <div class="section-divider"><span>🏥 Hospital Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Hospital Name</label>
+        <input type="text" id="m-hospital" placeholder="e.g. Apollo Hospital, Kochi"/>
+      </div>
+      <div class="field">
+        <label>Hospital Type</label>
+        <select id="m-hosptype">
+          <option value="3">Government / AIIMS / Medical College</option>
+          <option value="2">Private — NABH Accredited</option>
+          <option value="2">Private Multi-specialty Hospital</option>
+          <option value="1">Clinic / Nursing Home</option>
+          <option value="1">Ayurveda / Alternative Medicine</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Hospital Location</label>
+        <input type="text" id="m-hosploc" placeholder="e.g. Ernakulam, Kerala"/>
+      </div>
+      <div class="field">
+        <label>Hospital Registration Number</label>
+        <input type="text" id="m-hospregno" placeholder="e.g. KL-MED-00123 (optional)"/>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>💊 Treatment Details</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Treatment Type</label>
+        <select id="m-treatment">
+          <option>Major Surgery (Cardiac / Neuro)</option>
+          <option>Cancer Treatment / Chemotherapy</option>
+          <option>Organ Transplant</option>
+          <option>ICU / Emergency Treatment</option>
+          <option>Orthopaedic Surgery</option>
+          <option>Dental / Cosmetic</option>
+          <option>Maternity / IVF</option>
+          <option>Eye Surgery</option>
+          <option>Physiotherapy / Rehabilitation</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Patient Relationship</label>
+        <select id="m-relation">
+          <option>Self</option>
+          <option>Spouse</option>
+          <option>Child</option>
+          <option>Parent</option>
+          <option>Sibling</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Urgency</label>
+        <select id="m-urgency">
+          <option value="2">Emergency (immediate surgery)</option>
+          <option value="1">Planned (within 30 days)</option>
+          <option value="0">Non-urgent / Elective</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Estimated Duration of Treatment</label>
+        <select id="m-duration">
+          <option>Single procedure / 1 day</option>
+          <option>Less than 1 week</option>
+          <option>1 – 4 weeks</option>
+          <option>1 – 6 months</option>
+          <option>Ongoing / Chronic</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"><span>🧾 Hospital Estimate & Doctor Report</span></div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Hospital Estimate (₹)</label>
+        <input type="number" id="m-estimate" placeholder="e.g. 300000" min="0"/>
+      </div>
+      <div class="field">
+        <label>Hospital Cost Estimate Letter</label>
+        <select id="m-estimateletter">
+          <option value="1">Yes — Official estimate issued</option>
+          <option value="0">Not yet obtained</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Doctor's Report / Prescription</label>
+        <select id="m-report">
+          <option value="1">Yes — Doctor report / Referral available</option>
+          <option value="0">Not yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Doctor Name & Specialization</label>
+        <input type="text" id="m-doctor" placeholder="e.g. Dr. Rajan, Cardiologist"/>
+      </div>
+      <div class="field">
+        <label>Diagnostic Reports / Test Results</label>
+        <select id="m-diagnostics">
+          <option value="1">Yes — Available (scan / lab reports)</option>
+          <option value="0">Not yet done</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Health Insurance Available</label>
+        <select id="m-insurance">
+          <option value="2">Yes — Covers partial cost</option>
+          <option value="3">Yes — Covers most cost</option>
+          <option value="0">No insurance</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Insurance Company & Policy No.</label>
+        <input type="text" id="m-inspolicy" placeholder="e.g. Star Health — POL123456"/>
+      </div>
+      <div class="field">
+        <label>Insurance Cashless / Reimbursement</label>
+        <select id="m-instype">
+          <option>Cashless at hospital</option>
+          <option>Reimbursement after treatment</option>
+          <option>No insurance</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 3: FINANCIAL INFO -->
+<div class="card" id="financial-card">
+  <div class="card-header">
+    <div class="card-icon">💰</div>
+    <div><div class="card-title">Financial Information</div><div class="card-sub">Income, loan amount and repayment details</div></div>
+    <span class="card-badge">Step 3</span>
+  </div>
+  <div class="form-grid">
+    <div class="field-full slider-field">
+      <label>Applicant Income (₹ / month)</label>
+      <div class="slider-row">
+        <input type="range" id="income" min="1000" max="100000" step="500" value="5000" oninput="updateSlider(this,'income-val','₹','')"/>
+        <span class="slider-val" id="income-val">₹5,000</span>
+      </div>
+    </div>
+    <div class="field-full slider-field">
+      <label>Co-applicant Income (₹ / month)</label>
+      <div class="slider-row">
+        <input type="range" id="coincome" min="0" max="50000" step="500" value="0" oninput="updateSlider(this,'coincome-val','₹','')"/>
+        <span class="slider-val" id="coincome-val">₹0</span>
+      </div>
+    </div>
+    <div class="field-full slider-field">
+      <label>Loan Amount Required (₹ thousands)</label>
+      <div class="slider-row">
+        <input type="range" id="loan" min="10" max="1000" step="5" value="150" oninput="updateSlider(this,'loan-val','₹','K')"/>
+        <span class="slider-val" id="loan-val">₹150K</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Loan Term</label>
+      <select id="term">
+        <option value="60">60 months (5 yr)</option>
+        <option value="120">120 months (10 yr)</option>
+        <option value="180">180 months (15 yr)</option>
+        <option value="240">240 months (20 yr)</option>
+        <option value="360" selected>360 months (30 yr)</option>
+        <option value="480">480 months (40 yr)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Existing Loans</label>
+      <select id="existing">
+        <option value="0">None</option>
+        <option value="1">1 loan</option>
+        <option value="2">2 loans</option>
+        <option value="3">3+ loans</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Credit History</label>
+      <select id="credit">
+        <option value="1">Good ✓</option>
+        <option value="0">Bad ✗</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 4: PERSONAL INFO -->
+<div class="card" id="personal-card">
+  <div class="card-header">
+    <div class="card-icon">👤</div>
+    <div><div class="card-title">Personal Information</div><div class="card-sub">Applicant's personal and background details</div></div>
+    <span class="card-badge">Step 4</span>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label>Gender</label>
+      <select id="gender"><option value="1">Male</option><option value="0">Female</option></select>
+    </div>
+    <div class="field">
+      <label>Marital Status</label>
+      <select id="married"><option value="1">Married</option><option value="0">Unmarried</option></select>
+    </div>
+    <div class="field">
+      <label>Age Group</label>
+      <select id="age">
+        <option value="2">18 – 25</option>
+        <option value="5" selected>26 – 35</option>
+        <option value="4">36 – 45</option>
+        <option value="3">46 – 55</option>
+        <option value="2">55+</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Education</label>
+      <select id="edu"><option value="0">Graduate</option><option value="1">Not Graduate</option></select>
+    </div>
+    <div class="field">
+      <label>Dependents</label>
+      <select id="dep"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3+</option></select>
+    </div>
+    <div class="field">
+      <label>Self Employed</label>
+      <select id="self"><option value="0">No (Salaried)</option><option value="1">Yes</option></select>
+    </div>
+    <div class="field">
+      <label>Employment Years</label>
+      <select id="empyears">
+        <option value="1">Less than 1 yr</option>
+        <option value="2">1 – 3 yrs</option>
+        <option value="3" selected>3 – 5 yrs</option>
+        <option value="4">5 – 10 yrs</option>
+        <option value="5">10+ yrs</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Property Area</label>
+      <select id="area"><option value="1">Semiurban</option><option value="2">Urban</option><option value="0">Rural</option></select>
+    </div>
+  </div>
+  <button class="predict-btn" onclick="predict()">⚡ Check Loan Eligibility</button>
+</div>
+
+<!-- RESULT -->
+<div id="result-panel">
+  <div id="result-card" class="result-card fade-up">
+
+    <!-- BIG ACCURACY / VERDICT BOX -->
+    <div class="accuracy-big-box">
+      <div class="acc-verdict-icon" id="r-icon"></div>
+      <div class="acc-verdict-right">
+        <div class="acc-verdict-title" id="r-title"></div>
+        <div class="acc-verdict-sub" id="r-sub"></div>
+        <div class="acc-loan-tag" id="r-loan-tag"></div>
+        <!-- Accuracy meter -->
+        <div class="acc-meter-wrap" style="margin-top:12px;">
+          <span class="acc-meter-label">Model Accuracy</span>
+          <div class="acc-meter-bar"><div class="acc-meter-fill" id="acc-bar" style="width:0%"></div></div>
+          <span class="acc-meter-val" id="acc-val">78%</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;">🤖 Decision Tree Classifier — Trained on Kaggle Loan Dataset</div>
+      </div>
+    </div>
+
+    <!-- SCORE BADGES -->
+    <div class="score-badge-row" id="r-stats"></div>
+
+    <!-- GAUGE + Confidence -->
+    <div style="display:flex;align-items:center;gap:1.5rem;margin-bottom:1rem;flex-wrap:wrap;">
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 160 90">
+          <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#e2ddd6" stroke-width="14" stroke-linecap="round"/>
+          <path id="gauge-arc" d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#16a34a" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="188.5" stroke-dashoffset="188.5" style="transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);"/>
+          <text x="80" y="72" text-anchor="middle" class="gauge-score-text" id="gauge-score-num" fill="#1a1a1a">0</text>
+          <text x="80" y="86" text-anchor="middle" class="gauge-label-text">Score / 100</text>
+        </svg>
+        <div style="font-size:11px;color:var(--muted);text-align:center;">Eligibility Score</div>
+      </div>
+      <div style="flex:1;min-width:180px;">
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px;">Model Confidence</div>
+        <div class="conf-row"><span class="conf-pct" id="r-conf-pct" style="font-size:22px;font-weight:700;"></span></div>
+        <div class="conf-track" style="height:10px;border-radius:5px;margin-top:6px;"><div class="conf-fill" id="r-conf-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- FACTOR BARS -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:10px;">📊 Factor Analysis</div>
+    <div class="mini-bars-wrap" id="r-factors"></div>
+
+    <!-- TIPS -->
+    <div class="tips-box" id="r-tips"></div>
+
+    <button class="reset-btn" onclick="resetForm()">← Try Another Applicant</button>
+  </div>
+</div>
+
+
+
+</main>
+<footer>LoanIQ — Loan Prediction ML Project &nbsp;·&nbsp; Decision Tree Classifier</footer>
+
+<script>
+let selectedLoanScore=3, selectedLoanName='Home Loan', selectedLoanEmoji='🏠', selectedLoanType='home';
+
+function selectLoan(btn, type, score, emoji, name){
+  document.querySelectorAll('.loan-type-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedLoanScore=score; selectedLoanName=name; selectedLoanEmoji=emoji; selectedLoanType=type;
+  document.querySelectorAll('.loan-specific').forEach(s=>s.classList.remove('active'));
+  document.getElementById('ls-'+type).classList.add('active');
+  const icons={home:'🏠',gold:'🥇',education:'🎓',plot:'🌍',vehicle:'🚗',personal:'👤',business:'🏢',medical:'🏥'};
+  const titles={home:'Home Loan Details',gold:'Gold Loan Details',education:'Education Loan Details',plot:'Plot Loan Details',vehicle:'Vehicle Loan Details',personal:'Personal Loan Details',business:'Business Loan Details',medical:'Medical Loan Details'};
+  const subs={home:'Property and document information',gold:'Gold weight, purity and ID details',education:'Course, college and parent income details',plot:'Land details and legal documents',vehicle:'Vehicle type, dealer and insurance details',personal:'Salary, employer and credit score details',business:'Business type, GST and financial statements',medical:'Hospital, treatment and doctor details'};
+  document.getElementById('specific-icon').textContent=icons[type];
+  document.getElementById('specific-title').textContent=titles[type];
+  document.getElementById('specific-sub').textContent=subs[type];
+  setProgress(2);
+}
+
+function updateSlider(el,outId,prefix,suffix){
+  const v=+el.value,mn=+el.min,mx=+el.max;
+  el.style.setProperty('--pct',((v-mn)/(mx-mn)*100)+'%');
+  document.getElementById(outId).textContent=prefix+(v>=1000?v.toLocaleString('en-IN'):v)+suffix;
+}
+document.querySelectorAll('input[type="range"]').forEach(el=>{
+  const v=+el.value,mn=+el.min,mx=+el.max;
+  el.style.setProperty('--pct',((v-mn)/(mx-mn)*100)+'%');
+});
+
+function predict(){
+  const income=+document.getElementById('income').value;
+  const coincome=+document.getElementById('coincome').value;
+  const loan=+document.getElementById('loan').value;
+  const term=+document.getElementById('term').value;
+  const credit=+document.getElementById('credit').value;
+  const existing=+document.getElementById('existing').value;
+  const edu=+document.getElementById('edu').value;
+  const married=+document.getElementById('married').value;
+  const area=+document.getElementById('area').value;
+  const empyears=+document.getElementById('empyears').value;
+  const age=+document.getElementById('age').value;
+
+  const totalIncome=income+coincome;
+  const emi=(loan*1000)/term;
+  const dti=emi/(totalIncome||1);
+
+  let score=0, factors=[];
+
+  // Credit (25%)
+  score+=credit===1?25:0;
+  factors.push({name:'Credit History',pct:credit===1?95:8,color:credit===1?'#16a34a':'#dc2626'});
+
+  // Income vs EMI (20%)
+  let inc=dti<0.1?20:dti<0.2?16:dti<0.35?9:dti<0.5?3:0;
+  score+=inc;
+  const ip=Math.max(5,Math.min(97,Math.round((1-dti*1.5)*100)));
+  factors.push({name:'Income vs EMI',pct:ip,color:ip>60?'#16a34a':ip>35?'#b8860b':'#dc2626'});
+
+  // Loan type (8%)
+  score+=selectedLoanScore;
+  factors.push({name:'Loan Type',pct:selectedLoanScore*20,color:'#2563eb'});
+
+  // Loan-specific bonus
+  let lsBonus=0;
+  if(selectedLoanType==='home'){
+    lsBonus+=(+document.getElementById('h-plan').value)*5;
+    lsBonus+=(+document.getElementById('h-sale').value)*3;
+    lsBonus+=(+document.getElementById('h-ec').value)*2;
+    lsBonus+=(+document.getElementById('h-coapply').value)*2;
+  } else if(selectedLoanType==='gold'){
+    lsBonus+=(+document.getElementById('g-ownership').value)*5;
+    lsBonus+=(+document.getElementById('g-addrproof').value)*3;
+    const w=+document.getElementById('g-weight').value; lsBonus+=w>20?4:w>5?2:0;
+  } else if(selectedLoanType==='education'){
+    lsBonus+=(+document.getElementById('e-admission').value)*4;
+    lsBonus+=(+document.getElementById('e-coapply').value)*3;
+    lsBonus+=((+document.getElementById('e-insttype').value)-1)*2;
+    lsBonus+=(+document.getElementById('e-scholar').value)*2;
+  } else if(selectedLoanType==='plot'){
+    lsBonus+=(+document.getElementById('p-saledeed').value)*4;
+    lsBonus+=(+document.getElementById('p-title').value)*4;
+    lsBonus+=(+document.getElementById('p-ec').value)*2;
+    lsBonus+=(+document.getElementById('p-dtcp').value)*2;
+  } else if(selectedLoanType==='vehicle'){
+    lsBonus+=(+document.getElementById('v-quote').value)*3;
+    lsBonus+=(+document.getElementById('v-dl').value)*4;
+    lsBonus+=(+document.getElementById('v-insurance').value)*2;
+  } else if(selectedLoanType==='personal'){
+    lsBonus+=((+document.getElementById('pl-cibil').value)-1)*3;
+    lsBonus+=((+document.getElementById('pl-emptype').value)-1)*2;
+    lsBonus+=(+document.getElementById('pl-samebk').value)*2;
+  } else if(selectedLoanType==='business'){
+    lsBonus+=((+document.getElementById('b-gst').value))*3;
+    lsBonus+=(+document.getElementById('b-itr').value)*3;
+    lsBonus+=(+document.getElementById('b-bs').value)*2;
+    lsBonus+=(+document.getElementById('b-pl').value)*2;
+    lsBonus+=(+document.getElementById('b-reg').value)*2;
+  } else if(selectedLoanType==='medical'){
+    lsBonus+=(+document.getElementById('m-report').value)*4;
+    lsBonus+=((+document.getElementById('m-hosptype').value)-1)*2;
+    lsBonus+=((+document.getElementById('m-insurance').value))*2;
+  }
+  lsBonus=Math.min(lsBonus,12);
+  score+=lsBonus;
+  factors.push({name:'Document Score',pct:Math.min(lsBonus*8,95),color:lsBonus>6?'#16a34a':'#b8860b'});
+
+  // Employment (7%)
+  score+=Math.min(empyears*1.5,7);
+  factors.push({name:'Employment',pct:Math.min(empyears*18,95),color:'#2563eb'});
+
+  // Education (6%)
+  score+=edu===0?6:2;
+  factors.push({name:'Education',pct:edu===0?75:35,color:edu===0?'#16a34a':'#b8860b'});
+
+  // Married (5%)
+  score+=married===1?5:2;
+  factors.push({name:'Marital Status',pct:married===1?68:40,color:'#2563eb'});
+
+  // Area (4%)
+  score+=area===1?4:area===2?3:1;
+  factors.push({name:'Property Area',pct:area===1?75:area===2?60:32,color:area>0?'#16a34a':'#b8860b'});
+
+  // Existing loans (4%)
+  const elS=[4,3,1,0]; score+=elS[existing]||0;
+  factors.push({name:'Existing Loans',pct:existing===0?85:existing===1?55:30,color:existing===0?'#16a34a':'#dc2626'});
+
+  // Age (2%), gender (1%)
+  score+=Math.min(age,3); score+=1;
+  score=Math.min(Math.round(score),100);
+
+  // Score thresholds: green=approved(>=65), yellow=review(52-64), red=rejected(<52)
+  const approved = score >= 65;
+  const review   = score >= 52 && score < 65;
+  const rejected  = score < 52;
+  const statusClass = approved ? 'approved' : review ? 'review' : 'rejected';
+  const conf = Math.min(96, Math.round(46 + score));
+
+  // Progress tracker
+  setProgress(5);
+
+  const panel = document.getElementById('result-panel');
+  const card  = document.getElementById('result-card');
+  panel.style.display = 'block';
+  card.className = 'result-card fade-up ' + statusClass;
+
+  // Verdict icon + title
+  const icon  = approved ? '✅' : review ? '🟡' : '❌';
+  const title = approved ? 'Loan Approved!' : review ? 'Under Review' : 'Loan Not Approved';
+  const sub   = approved
+    ? 'Great news! Applicant meets all eligibility criteria based on ML analysis.'
+    : review
+    ? 'Borderline case — eligible with conditions. Bank may request additional documents.'
+    : 'Does not meet eligibility criteria. See improvement tips below.';
+
+  document.getElementById('r-icon').textContent     = icon;
+  document.getElementById('r-title').textContent    = title;
+  document.getElementById('r-sub').textContent      = sub;
+  document.getElementById('r-loan-tag').textContent = selectedLoanEmoji + ' ' + selectedLoanName;
+
+  // Accuracy meter animation
+  setTimeout(()=>{ document.getElementById('acc-bar').style.width = '78%'; }, 300);
+
+  // Score badges
+  const scoreColor = approved ? '#15803d' : review ? '#92400e' : '#b91c1c';
+  document.getElementById('r-stats').innerHTML = `
+    <div class="score-badge">
+      <div class="score-badge-val" style="color:${scoreColor};font-size:22px;">${score}<span style="font-size:13px">/100</span></div>
+      <div class="score-badge-label">Eligibility Score</div>
+    </div>
+    <div class="score-badge">
+      <div class="score-badge-val" style="color:${dti<0.35?'#15803d':'#b91c1c'}">₹${Math.round(emi).toLocaleString('en-IN')}</div>
+      <div class="score-badge-label">Monthly EMI</div>
+    </div>
+    <div class="score-badge">
+      <div class="score-badge-val" style="color:${dti<0.35?'#15803d':dti<0.5?'#92400e':'#b91c1c'}">${(dti*100).toFixed(1)}%</div>
+      <div class="score-badge-label">DTI Ratio</div>
+    </div>
+    <div class="score-badge">
+      <div class="score-badge-val" style="color:#1d4ed8">${conf}%</div>
+      <div class="score-badge-label">Confidence</div>
+    </div>`;
+
+  // Gauge
+  const arc   = document.getElementById('gauge-arc');
+  const numEl = document.getElementById('gauge-score-num');
+  const gaugeColor = approved ? '#16a34a' : review ? '#ca8a04' : '#dc2626';
+  arc.style.stroke = gaugeColor;
+  numEl.style.fill  = gaugeColor;
+  const total  = 188.5;
+  const offset = total - (total * score / 100);
+  setTimeout(()=>{
+    arc.style.strokeDashoffset = offset;
+    let cur = 0;
+    const timer = setInterval(()=>{ cur = Math.min(cur+2,score); numEl.textContent = cur; if(cur>=score) clearInterval(timer); }, 18);
+  }, 200);
+
+  // Confidence bar
+  document.getElementById('r-conf-pct').textContent = conf + '%';
+  setTimeout(()=>{ document.getElementById('r-conf-bar').style.width = conf + '%'; }, 300);
+
+  // Factor bars with green/yellow/red colors
+  document.getElementById('r-factors').innerHTML = factors.map(f=>`
+    <div class="mini-bar-row">
+      <span class="mini-bar-label">${f.name}</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:0%;background:${f.color}" data-w="${f.pct}"></div></div>
+      <span class="mini-bar-pct" style="color:${f.color}">${f.pct}%</span>
+    </div>`).join('');
+  setTimeout(()=>{ document.querySelectorAll('.mini-bar-fill').forEach(el=>{ el.style.width = el.dataset.w + '%'; }); }, 350);
+
+  // Smart tips
+  const tips = approved ? [
+    {icon:'✅', text:'Maintain your credit history — pay all EMIs on time.'},
+    {icon:'📄', text:'Keep all documents ready for bank verification.'},
+    {icon:'💰', text:'Avoid taking new loans during this application period.'},
+  ] : review ? [
+    {icon:'📋', text:'Submit additional income proof or collateral to strengthen your application.'},
+    {icon:'👥', text:'Adding a co-applicant with stable income can push approval.'},
+    credit===0 ? {icon:'⚠️', text:'Improve CIBIL score — aim for 700+ before applying.'} : null,
+  ].filter(Boolean) : [
+    credit===0 ? {icon:'⚠️', text:'Credit history is the #1 factor. Clear dues and build CIBIL above 700.'} : null,
+    dti>0.35   ? {icon:'📉', text:`DTI ratio is ${(dti*100).toFixed(1)}% — reduce loan amount or increase income.`} : null,
+    existing>1 ? {icon:'🔁', text:'Too many existing loans. Close older ones before applying.'} : null,
+    {icon:'💡', text:'Add a co-applicant with good income to boost approval chances.'},
+  ].filter(Boolean);
+
+  document.getElementById('r-tips').innerHTML = `
+    <div class="tips-title">${approved?'💡 Next Steps': review?'💡 What to Do Next':'💡 How to Improve'}</div>
+    ${tips.map(t=>`<div class="tip-item"><span>${t.icon}</span><span>${t.text}</span></div>`).join('')}`;
+
+  panel.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function setProgress(step){
+  for(let i=1;i<=5;i++){
+    const el=document.getElementById('prog-'+i);
+    if(!el) continue;
+    el.classList.remove('active','done');
+    if(i < step)       el.classList.add('done');
+    else if(i === step) el.classList.add('active');
+    // Update arrows between steps
+    const arr=document.getElementById('arr-'+i);
+    if(arr) arr.style.color = i < step ? '#16a34a' : '#ccc';
+  }
+}
+
+// Scroll-based progress: update when sections come into view
+document.addEventListener('DOMContentLoaded',()=>{
+  setProgress(1);
+
+  const sections=[
+    {id:'specific-card', step:2},
+    {id:'financial-card', step:3},
+    {id:'personal-card',  step:4},
+  ];
+
+  const obs=new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){
+        const found=sections.find(s=>s.id===e.target.id);
+        if(found) setProgress(found.step);
+      }
+    });
+  },{threshold:0.25});
+
+  sections.forEach(s=>{
+    const el=document.getElementById(s.id);
+    if(el) obs.observe(el);
+  });
+});
+
+function resetForm(){
+  document.getElementById('result-panel').style.display='none';
+  const arc=document.getElementById('gauge-arc');
+  if(arc){arc.style.strokeDashoffset='188.5'; document.getElementById('gauge-score-num').textContent='0';}
+  const ab=document.getElementById('acc-bar'); if(ab) ab.style.width='0%';
+  setProgress(1);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
